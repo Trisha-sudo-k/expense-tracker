@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+expenses.json
+expenses_export.csv
+.vscode/
+.idea/
