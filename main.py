@@ -3,130 +3,136 @@ import json
 import os
 from datetime import datetime
 
-DATA_FILE = "expenses.json"
+FILE_PATH = "expenses.json"
+CSV_PATH = "expenses_export.csv"
 
 
-def load_expenses():
-    if not os.path.exists(DATA_FILE):
+def load_data():
+    if not os.path.exists(FILE_PATH):
         return []
-    with open(DATA_FILE, "r", encoding="utf-8") as file:
-        try:
-            return json.load(file)
-        except json.JSONDecodeError:
-            return []
+    try:
+        with open(FILE_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, OSError):
+        return []
 
 
-def save_expenses(expenses):
-    with open(DATA_FILE, "w", encoding="utf-8") as file:
-        json.dump(expenses, file, indent=4)
+def save_data(items):
+    with open(FILE_PATH, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2)
 
 
 def add_expense(expenses):
+    raw_amount = input("Amount: ").strip()
     try:
-        amount = float(input("Enter amount: "))
-        if amount <= 0:
-            print("Amount must be greater than zero.")
-            return
+        amount = float(raw_amount)
     except ValueError:
-        print("Invalid amount. Please enter a numeric value.")
+        print("Enter a valid number.")
         return
 
-    category = (
-        input("Enter category (e.g., Food, Transport, Bills): ").strip().title()
-    )
-    description = input("Enter description: ").strip()
-    date = datetime.now().strftime("%Y-%m-%d %H:%M")
+    if amount <= 0:
+        print("Amount has to be positive.")
+        return
 
-    expense = {
+    category = input("Category (Food, Transport, Bills...): ").strip().title()
+    if not category:
+        category = "Uncategorized"
+
+    note = input("Description: ").strip()
+    if not note:
+        note = "No description"
+
+    # Keep IDs simple based on current list length
+    record = {
         "id": len(expenses) + 1,
-        "date": date,
-        "category": category or "Uncategorized",
-        "description": description or "No description",
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "category": category,
         "amount": round(amount, 2),
+        "description": note,
     }
+    expenses.append(record)
+    save_data(expenses)
+    print("Saved.")
 
-    expenses.append(expense)
-    save_expenses(expenses)
-    print("Expense added successfully!")
 
-
-def view_expenses(expenses):
+def show_expenses(expenses):
     if not expenses:
-        print("\nNo expenses recorded yet.")
+        print("\nNothing logged yet.")
         return
 
-    print(
-        f"\n{'ID':<4} | {'Date':<16} | {'Category':<15} | {'Amount':<10} | {'Description'}"
-    )
-    print("-" * 70)
-    for item in expenses:
+    print("\nID   | Date             | Category        | Amount    | Description")
+    print("-" * 72)
+    for e in expenses:
+        amt_str = f"${e['amount']:.2f}"
         print(
-            f"{item['id']:<4} | {item['date']:<16} | {item['category']:<15} | "
-            f"${item['amount']:<9.2f} | {item['description']}"
+            f"{e['id']:<4} | {e['date']:<16} | {e['category']:<15} | "
+            f"{amt_str:<9} | {e['description']}"
         )
 
 
-def summary_by_category(expenses):
+def show_summary(expenses):
     if not expenses:
         print("\nNo expenses to summarize.")
         return
 
-    totals = {}
-    grand_total = 0.0
-    for item in expenses:
-        cat = item["category"]
-        totals[cat] = totals.get(cat, 0.0) + item["amount"]
-        grand_total += item["amount"]
+    by_cat = {}
+    total = 0.0
+    for e in expenses:
+        c = e["category"]
+        by_cat[c] = by_cat.get(c, 0.0) + e["amount"]
+        total += e["amount"]
 
-    print("\n--- Expense Summary by Category ---")
-    for cat, total in totals.items():
-        print(f"{cat:<15}: ${total:.2f}")
-    print("-" * 35)
-    print(f"{'Total':<15}: ${grand_total:.2f}")
+    print("\nBy Category")
+    print("-" * 32)
+    for c, amt in by_cat.items():
+        print(f"{c:<18} ${amt:.2f}")
+    print("-" * 32)
+    print(f"{'Total':<18} ${total:.2f}")
 
 
-def export_to_csv(expenses):
+def export_csv(expenses):
     if not expenses:
-        print("\nNo expenses to export.")
+        print("\nNothing to export.")
         return
 
-    filename = "expenses_export.csv"
-    with open(filename, "w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(
-            file, fieldnames=["id", "date", "category", "amount", "description"]
-        )
+    fields = ["id", "date", "category", "amount", "description"]
+    with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
-        writer.writerows(expenses)
-    print(f"Exported {len(expenses)} records to {filename}.")
+        for e in expenses:
+            writer.writerow({k: e.get(k, "") for k in fields})
+
+    print(f"Wrote {len(expenses)} rows to {CSV_PATH}.")
 
 
-def main():
-    expenses = load_expenses()
+def run():
+    expenses = load_data()
+
     while True:
-        print("\n=== Personal Expense Tracker ===")
-        print("1. Add Expense")
-        print("2. View All Expenses")
-        print("3. View Summary by Category")
-        print("4. Export to CSV")
-        print("5. Exit")
+        print("\n1) Add expense")
+        print("2) List expenses")
+        print("3) Category summary")
+        print("4) Export CSV")
+        print("5) Quit")
 
-        choice = input("Choose an option (1-5): ").strip()
+        opt = input("> ").strip()
 
-        if choice == "1":
+        if opt == "1":
             add_expense(expenses)
-        elif choice == "2":
-            view_expenses(expenses)
-        elif choice == "3":
-            summary_by_category(expenses)
-        elif choice == "4":
-            export_to_csv(expenses)
-        elif choice == "5":
-            print("Goodbye!")
+        elif opt == "2":
+            show_expenses(expenses)
+        elif opt == "3":
+            show_summary(expenses)
+        elif opt == "4":
+            export_csv(expenses)
+        elif opt == "5":
+            print("Bye.")
             break
         else:
-            print("Invalid choice. Please select 1-5.")
+            print("Pick 1 through 5.")
 
 
 if __name__ == "__main__":
-    main()
-          
+    run()
+    
